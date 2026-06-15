@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balanced School Items Match</title>
+<style>
+body {
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#FF9800;
+  overflow:hidden;
+  text-transform:lowercase;
+}
+header{
+  background:white;
+  padding:10px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+#fuelContainer{
+  width:50%;
+  height:20px;
+  background:#ccc;
+  border-radius:10px;
+  overflow:hidden;
+}
+#fuelBar{
+  width:50%;
+  height:100%;
+  background:#4CAF50;
+  transition:width 0.1s linear;
+}
+#arena{
+  position:relative;
+  height:70vh;
+  background:#81D4FA;
+  margin:10px;
+  border-radius:10px;
+  overflow:hidden;
+}
+#grass{
+  position:absolute;
+  bottom:0;
+  height:50px;
+  width:100%;
+  background:#4CAF50;
+}
+.word,.emoji{
+  position:absolute;
+  font-weight:bold;
+  user-select:none;
+  padding:5px 10px;
+  border-radius:5px;
+  text-shadow:2px 2px 4px rgba(0,0,0,0.3);
+}
+.word{
+  font-size:24px;
+  background:rgba(0,0,0,0.3);
+  color:white;
+}
+.emoji{
+  font-size:60px;
+  cursor:grab;
+  touch-action:none;
+}
+#scoreTimer{
+  display:flex;
+  justify-content:space-between;
+  margin:0 10px;
+  font-weight:bold;
+  color:white;
+}
+#finalScore{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-size:80px;
+  font-weight:bold;
+  color:white;
+  display:none;
+  text-shadow:3px 3px 6px rgba(0,0,0,0.7);
+  text-align:center;
+}
+</style>
+</head>
+<body>
+<header>
+  <div>fuel</div>
+  <div id="fuelContainer">
+    <div id="fuelBar"></div>
+  </div>
+</header>
+<div id="scoreTimer">
+  <div>score: <span id="score">0</span></div>
+  <div>time: <span id="timer">60</span>s</div>
+</div>
+<div id="arena">
+  <div id="grass"></div>
+  <div id="finalScore"></div>
+</div>
+
+<script>
+// School items list
+const items=[
+  {emoji:'✏️', name:'a pencil'},
+  {emoji:'🖊️', name:'a pen'},
+  {emoji:'🖍️', name:'a crayon'},
+  {emoji:'📄', name:'paper'},
+  {emoji:'🗺️', name:'a map'},
+  {emoji:'⏰', name:'a clock'},
+  {emoji:'🪑', name:'a chair'},
+  {emoji:'📚', name:'a book'},
+  {emoji:'🪑', name:'a desk'},
+  {emoji:'🩹', name:'an eraser'},
+  {emoji:'🖼️', name:'a picture'}
+];
+
+const arena=document.getElementById('arena');
+const fuelBar=document.getElementById('fuelBar');
+const scoreEl=document.getElementById('score');
+const timerEl=document.getElementById('timer');
+const finalScoreEl=document.getElementById('finalScore');
+let fuel=50;
+let score=0;
+let matchedCount=0;
+let timeLeft=60;
+
+// Sounds
+const correctSound=new Audio('https://freesound.org/data/previews/66/66717_931655-lq.mp3');
+const wrongSound=new Audio('https://freesound.org/data/previews/109/109662_945474-lq.mp3');
+
+// Create elements
+items.forEach(t=>{
+  const word=document.createElement('div');
+  word.classList.add('word');
+  word.innerText=t.name;
+  arena.appendChild(word);
+  t.wordEl=word;
+
+  const emoji=document.createElement('div');
+  emoji.classList.add('emoji');
+  emoji.innerText=t.emoji;
+  arena.appendChild(emoji);
+  t.emojiEl=emoji;
+
+  t.wordEl.style.left=Math.random()*(arena.clientWidth-100)+'px';
+  t.wordEl.style.top=Math.random()*(arena.clientHeight-100)+'px';
+  t.emojiEl.style.left=Math.random()*(arena.clientWidth-60)+'px';
+  t.emojiEl.style.top=Math.random()*(arena.clientHeight-60)+'px';
+
+  t.wordSpeed=0.5+Math.random()*0.5;
+  t.emojiSpeed=0.5+Math.random()*0.5;
+
+  addDrag(emoji,t);
+});
+
+// Dragging freely, emojis can overlap
+function addDrag(el, transport){
+  let offsetX=0, offsetY=0, dragging=false;
+  const startDrag=e=>{
+    dragging=true;
+    const clientX=e.touches?e.touches[0].clientX:e.clientX;
+    const clientY=e.touches?e.touches[0].clientY:e.clientY;
+    offsetX=clientX-el.offsetLeft;
+    offsetY=clientY-el.offsetTop;
+    el.style.cursor='grabbing';
+  }
+  const drag=e=>{
+    if(!dragging) return;
+    const clientX=e.touches?e.touches[0].clientX:e.clientX;
+    const clientY=e.touches?e.touches[0].clientY:e.clientY;
+    el.style.left=(clientX-offsetX)+'px';
+    el.style.top=(clientY-offsetY)+'px';
+  }
+  const endDrag=e=>{
+    dragging=false;
+    el.style.cursor='grab';
+    const rectE=el.getBoundingClientRect();
+    const rectW=transport.wordEl.getBoundingClientRect();
+    if(rectE.left+rectE.width/2>rectW.left &&
+       rectE.left+rectE.width/2<rectW.right &&
+       rectE.top+rectE.height/2>rectW.top &&
+       rectE.top+rectE.height/2<rectW.bottom){
+      transport.emojiEl.remove(); transport.wordEl.remove();
+      correctSound.play(); score++; matchedCount++;
+      fuel=Math.min(100,fuel+15);
+      scoreEl.innerText=score;
+      checkWin();
+    }else{
+      wrongSound.play();
+    }
+  }
+  el.addEventListener('mousedown',startDrag);
+  el.addEventListener('mousemove',drag);
+  el.addEventListener('mouseup',endDrag);
+  el.addEventListener('mouseleave',endDrag);
+  el.addEventListener('touchstart',startDrag);
+  el.addEventListener('touchmove',drag);
+  el.addEventListener('touchend',endDrag);
+}
+
+// Animate floating
+function animate(){
+  items.forEach(t=>{
+    if(!t.wordEl || !t.emojiEl) return;
+    let y=parseFloat(t.wordEl.style.top)-t.wordSpeed;
+    if(y<0) y=arena.clientHeight;
+    t.wordEl.style.top=y+'px';
+    let ey=parseFloat(t.emojiEl.style.top)-t.emojiSpeed;
+    if(ey<0) ey=arena.clientHeight;
+    t.emojiEl.style.top=ey+'px';
+  });
+  requestAnimationFrame(animate);
+}
+
+// Fuel decrease
+setInterval(()=>{
+  fuel-=0.1;
+  fuelBar.style.width=fuel+'%';
+  if(fuel<=0){
+    fuel=0;
+    endGame();
+  }
+},100);
+
+// Timer countdown
+const timerInterval=setInterval(()=>{
+  timeLeft--;
+  timerEl.innerText=timeLeft;
+  if(timeLeft<=0){
+    clearInterval(timerInterval);
+    endGame();
+  }
+},1000);
+
+function checkWin(){
+  if(matchedCount===items.length){
+    endGame();
+  }
+}
+
+// End game: show score center screen
+function endGame(){
+  finalScoreEl.innerText='Score: '+score;
+  finalScoreEl.style.display='block';
+  setTimeout(()=>window.location.reload(),5000);
+}
+
+animate();
+</script>
+</body>
+</html>
